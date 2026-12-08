@@ -1,53 +1,260 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ESP32 Firebase Control</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kasir Wi-Fi Modern</title>
   <style>
-    body { font-family: system-ui, sans-serif; display: grid; place-items: center; height: 100vh; margin: 0; background: #f4f4f9; }
-    .card { background: white; padding: 2rem; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); text-align: center; width: 260px; }
-    button { width: 100%; padding: 12px; border: none; border-radius: 8px; font-size: 1rem; font-weight: bold; cursor: pointer; color: white; transition: 0.2s; }
-    .on { background: #10b981; } .off { background: #ef4444; }
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #38bdf8;
+      --primary-ink: #082f49;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top, #172554 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px 14px 48px;
+    }
+
+    .app { max-width: 860px; margin: 0 auto; display: grid; gap: 16px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+      background: var(--surface); border: 1px solid var(--border); padding: 16px 20px; border-radius: var(--radius);
+    }
+    header h1 { margin: 0; font-size: 1.2rem; letter-spacing: .2px; }
+    header p { margin: 2px 0 0; color: var(--muted); font-size: .85rem; }
+
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+    .stat {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px;
+    }
+    .stat small { color: var(--muted); font-size: .78rem; display: block; }
+    .stat strong { font-size: 1.25rem; margin-top: 4px; display: block; }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px;
+      display: grid; gap: 14px;
+    }
+
+    .presets { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      padding: 7px 12px; border-radius: 999px; font-size: .82rem; cursor: pointer; transition: .15s;
+    }
+    .chip:hover, .chip.active { background: var(--primary); color: var(--primary-ink); border-color: transparent; font-weight: 700; }
+
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+    input, select, button {
+      width: 100%; padding: 11px 13px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); font-size: .92rem; outline: none;
+    }
+    input:focus, select:focus { border-color: var(--primary); }
+
+    button { cursor: pointer; font-weight: 600; transition: .15s; width: auto; }
+    button:active { transform: scale(.98); }
+    .btn-primary { background: var(--primary); color: var(--primary-ink); border: 0; padding: 11px 18px; }
+    .btn-ghost { background: var(--surface-2); }
+    .btn-ok { background: rgba(34, 197, 94, .16); color: #4ade80; border-color: rgba(34, 197, 94, .35); padding: 6px 10px; font-size: .8rem; }
+    .btn-del { background: rgba(239, 68, 68, .14); color: #f87171; border-color: rgba(239, 68, 68, .3); padding: 6px 10px; font-size: .8rem; }
+
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; }
+    .toolbar .search { flex: 1 1 220px; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+    th, td { text-align: left; padding: 11px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { color: var(--muted); font-size: .78rem; text-transform: uppercase; letter-spacing: .5px; }
+
+    .badge { padding: 4px 9px; border-radius: 999px; font-size: .75rem; font-weight: 700; }
+    .lunas { background: rgba(34, 197, 94, .16); color: #4ade80; }
+    .belum { background: rgba(245, 158, 11, .16); color: #fbbf24; }
+    .actions { display: flex; gap: 6px; }
+    .empty { text-align: center; color: var(--muted); padding: 28px 10px; }
   </style>
 </head>
 <body>
-  <div class="card">
-    <h3>ESP32 Smart Relay</h3>
-    <p>Suhu: <strong id="suhu">--</strong> °C</p>
-    <button id="btnRelay" class="off">Memuat...</button>
+  <div class="app">
+    <header>
+      <div>
+        <h1>Kasir Wi-Fi Hotspot</h1>
+        <p>Pencatatan voucher & pelanggan bulanan cepat</p>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn-ghost" id="btnExport">Export CSV</button>
+        <button class="btn-del" id="btnClear">Reset</button>
+      </div>
+    </header>
+
+    <section class="stats">
+      <div class="stat"><small>Total Omzet (Lunas)</small><strong id="stOmzet">Rp 0</strong></div>
+      <div class="stat"><small>Piutang (Belum Bayar)</small><strong id="stPiutang">Rp 0</strong></div>
+      <div class="stat"><small>Transaksi Lunas</small><strong id="stCount">0</strong></div>
+    </section>
+
+    <form class="card" id="txForm">
+      <div class="presets" id="presets"></div>
+      <div class="form-grid">
+        <input id="pelanggan" placeholder="Nama / Kode Voucher / HP" required />
+        <input id="paket" placeholder="Nama Paket (cth: Harian)" required />
+        <input id="harga" type="number" min="0" step="500" placeholder="Harga (Rp)" required />
+        <select id="status">
+          <option value="Lunas">Lunas</option>
+          <option value="Belum Bayar">Belum Bayar</option>
+        </select>
+        <button type="submit" class="btn-primary">+ Simpan</button>
+      </div>
+    </form>
+
+    <section class="card">
+      <div class="toolbar">
+        <input class="search" id="search" placeholder="Cari pelanggan atau paket..." />
+        <select id="filterStatus" style="width:auto;">
+          <option value="ALL">Semua Status</option>
+          <option value="Lunas">Lunas</option>
+          <option value="Belum Bayar">Belum Bayar</option>
+        </select>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Waktu</th>
+              <th>Pelanggan / Kode</th>
+              <th>Paket</th>
+              <th>Nominal</th>
+              <th>Status</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </section>
   </div>
 
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-    import { getDatabase, ref, onValue, set } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+  <script>
+    const KEY = "kasir_wifi_v1";
+    const PAKET_Cepat = [
+      { nama: "Voucher 3 Jam", harga: 3000 },
+      { nama: "Voucher Harian", harga: 5000 },
+      { nama: "Voucher Mingguan", harga: 25000 },
+      { nama: "Bulanan Reguler", harga: 100000 }
+    ];
 
-    const firebaseConfig = {
-      apiKey: "AIzaSyDVVNrVrW46U8qQdgXSbjqUh6MZgWGd2zc",
-      authDomain: "smart-relay-esp32-e285e.firebaseapp.com",
-      databaseURL: "https://smart-relay-esp32-e285e-default-rtdb.asia-southeast1.firebasedatabase.app",
-      projectId: "smart-relay-esp32-e285e",
-      storageBucket: "smart-relay-esp32-e285e.firebasestorage.app",
-      messagingSenderId: "439506799534",
-      appId: "1:439506799534:web:65b2d29db56737f43f963f"
-    };
+    const el = (id) => document.getElementById(id);
+    const rupiah = (n) => "Rp " + Number(n || 0).toLocaleString("id-ID");
+    const load = () => JSON.parse(localStorage.getItem(KEY) || "[]");
+    const save = (list) => { localStorage.setItem(KEY, JSON.stringify(list)); render(); };
 
-    const db = getDatabase(initializeApp(firebaseConfig));
-    const deviceRef = ref(db, 'device');
-    const btn = document.getElementById('btnRelay');
-    let statusRelay = false;
+    let data = load();
 
-    // Listener Real-time (Otomatis jalan tiap data di Firebase berubah)
-    onValue(deviceRef, (snapshot) => {
-      const data = snapshot.val() || { relay1: false, suhu: 0 };
-      statusRelay = data.relay1;
-      document.getElementById('suhu').innerText = data.suhu;
-      btn.innerText = statusRelay ? "RELAY: ON" : "RELAY: OFF";
-      btn.className = statusRelay ? "on" : "off";
+    // Render tombol paket cepat
+    PAKET_Cepat.forEach((p) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "chip";
+      b.textContent = `${p.nama} · ${rupiah(p.harga)}`;
+      b.onclick = () => {
+        el("paket").value = p.nama;
+        el("harga").value = p.harga;
+        el("pelanggan").focus();
+      };
+      el("presets").appendChild(b);
     });
 
-    // Kirim perintah ubah status
-    btn.onclick = () => set(ref(db, 'device/relay1'), !statusRelay);
+    el("txForm").onsubmit = (e) => {
+      e.preventDefault();
+      data.unshift({
+        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+        waktu: new Date().toLocaleString("id-ID", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }),
+        pelanggan: el("pelanggan").value.trim(),
+        paket: el("paket").value.trim(),
+        harga: Number(el("harga").value),
+        status: el("status").value
+      });
+      save(data);
+      e.target.reset();
+      el("pelanggan").focus();
+    };
+
+    const toggleLunas = (id) => {
+      data = data.map((item) => item.id === id ? { ...item, status: item.status === "Lunas" ? "Belum Bayar" : "Lunas" } : item);
+      save(data);
+    };
+
+    const hapusItem = (id) => {
+      data = data.filter((item) => item.id !== id);
+      save(data);
+    };
+
+    function render() {
+      const q = el("search").value.toLowerCase().trim();
+      const st = el("filterStatus").value;
+
+      const lunasList = data.filter((d) => d.status === "Lunas");
+      const belumList = data.filter((d) => d.status !== "Lunas");
+      el("stOmzet").textContent = rupiah(lunasList.reduce((a, b) => a + b.harga, 0));
+      el("stPiutang").textContent = rupiah(belumList.reduce((a, b) => a + b.harga, 0));
+      el("stCount").textContent = lunasList.length;
+
+      const filtered = data.filter((d) =>
+        (st === "ALL" || d.status === st) &&
+        (!q || d.pelanggan.toLowerCase().includes(q) || d.paket.toLowerCase().includes(q))
+      );
+
+      el("tbody").innerHTML = filtered.length
+        ? filtered.map((d) => `
+            <tr>
+              <td>${d.waktu}</td>
+              <td><strong>${d.pelanggan}</strong></td>
+              <td>${d.paket}</td>
+              <td>${rupiah(d.harga)}</td>
+              <td><span class="badge ${d.status === "Lunas" ? "lunas" : "belum"}">${d.status}</span></td>
+              <td class="actions">
+                <button class="btn-ok" onclick="toggleLunas('${d.id}')">${d.status === "Lunas" ? "Batal" : "Lunas"}</button>
+                <button class="btn-del" onclick="hapusItem('${d.id}')">Hapus</button>
+              </td>
+            </tr>
+          `).join("")
+        : `<tr><td colspan="6" class="empty">Belum ada transaksi sesuai filter.</td></tr>`;
+    }
+
+    el("search").oninput = render;
+    el("filterStatus").onchange = render;
+
+    el("btnExport").onclick = () => {
+      if (!data.length) return alert("Belum ada data untuk di-export.");
+      const rows = [["Waktu", "Pelanggan/Kode", "Paket", "Harga", "Status"], ...data.map((d) => [d.waktu, d.pelanggan, d.paket, d.harga, d.status])];
+      const csv = rows.map((r) => r.map((v) => `"${String(v).replaceAll('"', '""')}"`).join(",")).join("\n");
+      const a = Object.assign(document.createElement("a"), {
+        href: URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" })),
+        download: `kasir-wifi-${new Date().toISOString().slice(0, 10)}.csv`
+      });
+      a.click();
+    };
+
+    el("btnClear").onclick = () => {
+      if (data.length && confirm("Hapus semua data transaksi kasir?")) {
+        data = [];
+        save(data);
+      }
+    };
+
+    render();
   </script>
 </body>
 </html>
